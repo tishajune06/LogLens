@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogLens – log analyzer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔎</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<header class="top">
+  <div class="brand"><span class="logo"></span>LogLens</div>
+  <div class="top-actions">
+    <select id="fileSelect" class="select" aria-label="Choose log file" hidden></select>
+    <button id="deleteBtn" class="btn ghost" hidden>Delete file</button>
+    <button id="uploadBtn" class="btn primary">Upload log</button>
+    <input type="file" id="fileInput" accept=".log,.txt,.out,text/plain" hidden>
+  </div>
+</header>
+
+<main>
+  <!-- landing / dropzone -->
+  <section id="landing" class="landing">
+    <h1>Drop a log file.<br>See what broke.</h1>
+    <p class="lede">LogLens reads application and web-server logs, groups repeating errors, finds spikes and suspicious traffic, and lets you search every line.</p>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Upload a log file">
+      <div class="drop-ring"></div>
+      <strong>Drag a .log file here</strong>
+      <span>or click to browse (up to 50 MB)</span>
+    </div>
+    <div class="demo">
+      <span>No file handy?</span>
+      <button class="btn ghost" data-sample="application">Load application log</button>
+      <button class="btn ghost" data-sample="access">Load web access log</button>
+    </div>
+    <ul class="formats">
+      <li>Log4j, Logback and Spring Boot lines</li>
+      <li>Apache and Nginx combined access logs</li>
+      <li>Stack traces stay attached to their error</li>
+    </ul>
+  </section>
+
+  <!-- dashboard -->
+  <section id="dash" hidden>
+    <div class="title-row">
+      <div>
+        <h2 id="fileName">–</h2>
+        <p id="fileMeta" class="muted"></p>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <article class="card kpi health">
+        <svg viewBox="0 0 120 120" class="ring" aria-hidden="true">
+          <circle cx="60" cy="60" r="50" class="ring-bg"/>
+          <circle id="ringFg" cx="60" cy="60" r="50" class="ring-fg" pathLength="100"/>
+        </svg>
+        <div class="kpi-body"><b id="healthScore">0</b><span id="healthLabel">Health</span></div>
+      </article>
+      <article class="card kpi"><span>Entries analysed</span><b id="kTotal" data-count>0</b><small id="kRange" class="muted"></small></article>
+      <article class="card kpi bad"><span>Errors</span><b id="kErrors" data-count>0</b><small id="kRate" class="muted"></small></article>
+      <article class="card kpi warn"><span>Warnings</span><b id="kWarn" data-count>0</b><small class="muted">Worth a look, not urgent</small></article>
+    </div>
+
+    <div class="grid g-main">
+      <article class="card">
+        <header><h3>Activity over time</h3><small id="bucketNote" class="muted"></small></header>
+        <div class="chart tall"><canvas id="timeChart"></canvas></div>
+      </article>
+      <article class="card">
+        <header><h3>Severity mix</h3></header>
+        <div class="chart tall"><canvas id="levelChart"></canvas></div>
+      </article>
+    </div>
+
+    <div class="grid g-two">
+      <article class="card">
+        <header><h3>Detected anomalies</h3></header>
+        <ul id="anomalies" class="anoms"></ul>
+      </article>
+      <article class="card">
+        <header><h3>Most frequent errors</h3></header>
+        <ul id="topErrors" class="bars"></ul>
+      </article>
+    </div>
+
+    <div class="grid g-three">
+      <article class="card" id="cSources"><header><h3>Noisiest components</h3></header><ul id="topSources" class="bars"></ul></article>
+      <article class="card" id="cIps"><header><h3>Top client IPs</h3></header><ul id="topIps" class="bars"></ul></article>
+      <article class="card" id="cPaths"><header><h3>Most requested paths</h3></header><ul id="topPaths" class="bars"></ul></article>
+      <article class="card" id="cStatus"><header><h3>HTTP status codes</h3></header><ul id="topStatus" class="bars"></ul></article>
+    </div>
+
+    <article class="card explorer">
+      <header class="ex-head">
+        <h3>Log explorer</h3>
+        <div class="ex-tools">
+          <div class="chips" id="chips">
+            <button class="chip on" data-level="">All</button>
+            <button class="chip" data-level="ERROR">Error</button>
+            <button class="chip" data-level="WARN">Warn</button>
+            <button class="chip" data-level="INFO">Info</button>
+            <button class="chip" data-level="DEBUG">Debug</button>
+          </div>
+          <input id="search" class="input" type="search" placeholder="Search messages…" aria-label="Search messages">
+          <a id="exportBtn" class="btn ghost" href="#">Export CSV</a>
+        </div>
+      </header>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Line</th><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <footer class="pager">
+        <span id="pageInfo" class="muted"></span>
+        <div><button id="prev" class="btn ghost">Previous</button><button id="next" class="btn ghost">Next</button></div>
+      </footer>
+    </article>
+  </section>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="busy" class="busy" hidden><div class="spinner"></div><span>Analysing…</span></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="js/background.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
